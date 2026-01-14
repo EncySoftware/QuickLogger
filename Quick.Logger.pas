@@ -429,7 +429,9 @@ type
     function GetQueuedLogItems : Integer;
     procedure EnQueueItem(cEventDate : TSystemTime; const cMsg : string; cEventType : TEventType); overload;
     procedure EnQueueItem(cEventDate : TSystemTime; const cMsg : string; const cException, cStackTrace : string; cEventType : TEventType); overload;
+  public
     procedure EnQueueItem(cLogItem : TLogItem); overload;
+  private
     procedure OnGetHandledException(E : Exception);
     procedure OnGetRuntimeError(const ErrorName : string; ErrorCode : Byte; ErrorPtr : Pointer);
     procedure OnGetUnhandledException(ExceptObject: TObject; ExceptAddr: Pointer);
