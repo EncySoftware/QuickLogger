@@ -1335,7 +1335,9 @@ begin
   end;
   //finalize queue thread
   fThreadProviderLog.Terminate;
-  fThreadProviderLog.WaitFor;
+  Sleep(250);
+  if not fThreadProviderLog.Finished then
+    fThreadProviderLog.WaitFor;
   fThreadProviderLog.Free;
   //if Assigned(fProviders) then fProviders.Free;
 
