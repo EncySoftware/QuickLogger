@@ -131,6 +131,7 @@
         <DCCReference Include="rtl.dcp"/>
         <DCCReference Include="STQuickLib.dcp"/>
         <DCCReference Include="..\Quick.Logger.pas"/>
+        <DCCReference Include="..\Quick.Logger.Provider.Console.pas"/>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>

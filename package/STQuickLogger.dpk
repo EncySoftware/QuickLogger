@@ -33,6 +33,7 @@ requires
   STQuickLib;
 
 contains
-  Quick.Logger in '..\Quick.Logger.pas';
+  Quick.Logger in '..\Quick.Logger.pas',
+  Quick.Logger.Provider.Console in '..\Quick.Logger.Provider.Console.pas';
 
 end.
