@@ -199,6 +199,11 @@ type
     {$ENDIF}
   end;
 
+  ILogProviderExtra = interface
+  ['{628850A3-8660-46AC-866C-3D27131641CF}']
+    procedure SetTryBeSynchronous(Value: Boolean);
+  end;
+
   IRotable = interface
   ['{EF5E004F-C7BE-4431-8065-6081FEB3FC65}']
     procedure RotateLog;
@@ -277,7 +282,7 @@ type
     procedure Add(const aKey, aValue : string);
   end;
 
-  TLogProviderBase = class(TInterfacedObject,ILogProvider)
+  TLogProviderBase = class(TInterfacedObject,ILogProvider, ILogProviderExtra)
   protected
     fThreadLog : TThreadLog;
   private
@@ -311,6 +316,7 @@ type
     fCustomMsgOutput : Boolean;
     fOnNotifyError : TProviderErrorEvent;
     fOnFilterItem : TProviderFilterEvent;
+    fTryBeSynchronous: Boolean;
     procedure SetTimePrecission(Value : Boolean);
     procedure SetEnabled(aValue : Boolean);
     function GetQueuedLogItems : Integer;
@@ -390,6 +396,8 @@ type
     procedure SaveToFile(const aJsonFile : string);
     procedure LoadFromFile(const aJsonFile : string);
     {$ENDIF}
+    procedure SetTryBeSynchronous(Value: Boolean);
+    property TryBeSynchronous: Boolean read fTryBeSynchronous write fTryBeSynchronous;
   end;
 
   {$IF DEFINED(DELPHIXE7_UP)}// AND NOT DEFINED(NEXTGEN)}
@@ -426,6 +434,7 @@ type
     fOnQueueError: TQueueErrorEvent;
     fOwnErrorsProvider : TLogProviderBase;
     fOnProviderError : TProviderErrorEvent;
+    fTryBeSynchronous: Boolean;
     function GetQueuedLogItems : Integer;
     procedure EnQueueItem(cEventDate : TSystemTime; const cMsg : string; cEventType : TEventType); overload;
     procedure EnQueueItem(cEventDate : TSystemTime; const cMsg : string; const cException, cStackTrace : string; cEventType : TEventType); overload;
@@ -442,6 +451,7 @@ type
     {$ELSE}
     procedure OnProviderListNotify(ASender: TObject; constref AItem: ILogProvider; AAction: TCollectionNotification);
     {$ENDIF}
+    procedure SetTryBeSynchronous(const Value: Boolean);
   public
     constructor Create;
     destructor Destroy; override;
@@ -452,6 +462,7 @@ type
     property QueueCount : Integer read GetQueuedLogItems;
     property OnQueueError : TQueueErrorEvent read fOnQueueError write fOnQueueError;
     property CustomTags : ILogTags read fCustomTags;
+    property TryBeSynchronous: Boolean read fTryBeSynchronous write SetTryBeSynchronous;
     function ProvidersQueueCount : Integer;
     function IsQueueEmpty : Boolean;
     class function GetVersion : string;
@@ -516,6 +527,7 @@ end;
 
 constructor TLogProviderBase.Create;
 begin
+  fTryBeSynchronous := False;
   fName := Self.ClassName;
   fFormatSettings.DateSeparator := '/';
   fFormatSettings.TimeSeparator := ':';
@@ -988,6 +1000,7 @@ end;
 
 procedure TLogProviderBase.EnQueueItem(cLogItem : TLogItem);
 begin
+  if TryBeSynchronous then while fLogQueue.QueueSize > 0 do Sleep(1);
   if fLogQueue.PushItem(cLogItem) <> TWaitResult.wrSignaled then
   begin
     FreeAndNil(cLogItem);
@@ -1001,6 +1014,7 @@ begin
   {$ELSE}
   end;
   {$ENDIF}
+  if TryBeSynchronous then while fLogQueue.QueueSize > 0 do Sleep(1);
 end;
 
 function TLogProviderBase.GetEventTypeName(cEventType: TEventType): string;
@@ -1075,6 +1089,11 @@ begin
   end
   else if fFormatSettings.ShortDateFormat.Contains('ZZZ') then
     fFormatSettings.ShortDateFormat := StringReplace(fFormatSettings.ShortDateFormat,'HH:NN:SS.ZZZ','HH:NN:SS',[rfIgnoreCase]);
+end;
+
+procedure TLogProviderBase.SetTryBeSynchronous(Value: Boolean);
+begin
+  fTryBeSynchronous := Value;
 end;
 
 function TLogProviderBase.GetLogLevel : TLogLevel;
@@ -1296,6 +1315,7 @@ end;
 constructor TLogger.Create;
 begin
   inherited;
+  fTryBeSynchronous := False;
   GlobalLoggerHandledException := OnGetHandledException;
   GlobalLoggerRuntimeError := OnGetRuntimeError;
   GlobalLoggerUnhandledException := OnGetUnhandledException;
@@ -1435,6 +1455,7 @@ begin
   {$ELSE}
   cLogItem.ThreadId := TThread.CurrentThread.ThreadID;
   {$ENDIF}
+  if TryBeSynchronous then while fLogQueue.QueueSize > 0 do Sleep(1);
   if fLogQueue.PushItem(cLogItem) <> TWaitResult.wrSignaled then
   begin
     FreeAndNil(cLogItem);
@@ -1448,6 +1469,7 @@ begin
   {$ELSE}
   end;
   {$ENDIF}
+  if TryBeSynchronous then while fLogQueue.QueueSize > 0 do Sleep(1);
 end;
 
 procedure TLogger.Info(const cMsg: string);
@@ -1641,6 +1663,19 @@ begin
   begin
     //redirect provider errors to logger
     TLogProviderBase(provider).fOnNotifyError := NotifyProviderError;
+  end;
+end;
+
+procedure TLogger.SetTryBeSynchronous(const Value: Boolean);
+begin
+  fTryBeSynchronous := Value;
+  for var p in fProviders
+  do begin
+    var pe: ILogProviderExtra;
+    if (p.QueryInterface(ILogProviderExtra, pe) = 0) and (pe <> nil)
+    then begin
+      pe.SetTryBeSynchronous(Value);
+    end;
   end;
 end;
 
