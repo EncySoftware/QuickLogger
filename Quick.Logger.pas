@@ -111,6 +111,7 @@ const
   DEF_QUEUE_PUSH_TIMEOUT = 1500;
   DEF_QUEUE_POP_TIMEOUT = 200;
   DEF_WAIT_FLUSH_LOG = 30;
+  DEF_WAIT_THREAD_FINISH = 2000;
   DEF_USER_AGENT = 'Quick.Logger Agent';
 
 type
@@ -934,7 +935,11 @@ begin
     if not fThreadLog.Terminated then
     begin
       fThreadLog.Terminate;
+      //nil wakes PopItem; the thread skips it
+      fLogQueue.PushItem(nil);
       fThreadLog.WaitFor;
+      //the nil stays here if the thread was already leaving
+      while fLogQueue.QueueSize > 0 do fLogQueue.PopItem.Free;
     end;
     fThreadLog.Free;
     fThreadLog := nil;
@@ -1355,7 +1360,19 @@ begin
   end;
   //finalize queue thread
   fThreadProviderLog.Terminate;
-  Sleep(250);
+  //nil wakes PopItem; the thread skips it
+  fLogQueue.PushItem(nil);
+  //no WaitFor for a finished thread: in a DLL finalization (loader lock) it would never return
+  FinishTime := Now();
+  while (not fThreadProviderLog.Finished) and (MilliSecondsBetween(Now(),FinishTime) < DEF_WAIT_THREAD_FINISH) do
+  begin
+    {$IFDEF MSWINDOWS}
+    //signaled also for a thread killed by ExitProcess, which never gets Finished
+    if WaitForSingleObject(fThreadProviderLog.Handle,1) = WAIT_OBJECT_0 then Break;
+    {$ELSE}
+    Sleep(1);
+    {$ENDIF}
+  end;
   if not fThreadProviderLog.Finished then
     fThreadProviderLog.WaitFor;
   fThreadProviderLog.Free;
